@@ -1,0 +1,6 @@
+*.zip
+*.log
+out/
+__pycache__/
+.DS_Store
+Thumbs.db
