@@ -1,4 +1,4 @@
--- Surge Slash Combo and Rage Slash for the great sword, v111.
+-- Surge Slash Combo and Rage Slash for the great sword, version 0.1 (prototype).
 -- Y = Falling Slash, B = Vortex Slash, Y + B = Rising Slash. LT + Y + B swaps between the Rise and the Wilds moveset.
 -- The Surge animations have a bank of their own and play on the game's Wide Slash action.
 -- Works with Great Sword Boost through the GS_ globals, they are nil without it.

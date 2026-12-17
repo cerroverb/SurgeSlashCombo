@@ -2,6 +2,15 @@
 
 A REFramework mod for Monster Hunter Wilds that brings the Surge Slash Combo and Rage Slash great sword moves from Monster Hunter Rise: Sunbreak to Wilds.
 
+**Version 0.1, prototype.** The moves and animations are in, but Rise's mechanics are not yet:
+
+- Every Surge Slash uses the game's own Wide Slash and Rising Slash hit data, so they share one motion value. Rise gives Falling, Vortex and Rising Slash their own damage, element and part break values.
+- Hyper armor on Vortex Slash III and Rage Slash, turning on Vortex Slash II and III, and the faster Strong Charge after a Vortex Slash III are missing.
+- Some of Rise's routes are missing, for example Vortex Slash II after the Leaping Wide Slash and Rising Slash II after the Strong Charge.
+- Rage Slash uses the True Charged Slash's hits and has no damage boost or armor of its own.
+
+These are being worked on.
+
 The Surge moves use their own animation bank and play through the game's great sword actions. They include their own animations, hit timing, cancels, sounds and ground-hit effects. Rage Slash replaces True Charged Slash when enabled.
 
 ## Moves
