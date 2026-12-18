@@ -2,7 +2,7 @@
 
 A REFramework mod for Monster Hunter Wilds that brings the Surge Slash Combo and Rage Slash great sword moves from Monster Hunter Rise: Sunbreak to Wilds.
 
-**Version 0.2.3, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
+**Version 0.2.4, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
 
 ## Moves
 
@@ -16,21 +16,21 @@ A REFramework mod for Monster Hunter Wilds that brings the Surge Slash Combo and
 - Vortex Slash III and the Rage charge have hyper armor, as in Rise. The Rage Slash itself has none, as in Rise.
 - LT + Y + B with the sword sheathed swaps between the Rise moveset and the unchanged Wilds moveset.
 
-## Packages
+## Package
 
-There are two zips on the release page. Install only one of them.
+The release has one zip with two options. Enable only one of them.
 
-- **Surge Slash Combo 0.2.3**: for Surge alone.
-- **Surge Slash Combo 0.2.3 for Ascendance**: for use with Ascendance. Install Ascendance first and this package second, and let it replace Ascendance's great sword action guide and hit data files. It holds Ascendance's own files with the Surge entries added.
+- **WITHOUT Ascendance Backport**: for Surge alone.
+- **WITH Ascendance Backport**: for use with the [Ascendance Backport mod by LumineBot](https://github.com/LumineBot/Ascendance). Install the Ascendance Backport first and this option second, and let it replace the Ascendance Backport's great sword action guide and hit data files. It holds the Ascendance Backport's own files with the Surge entries added.
 
-Each zip contains the script, the animation bank, the great sword action guide files and the great sword hit data file. The Surge hits do no damage without the hit data file. An Ascendance update replaces that file, so reinstall the Ascendance package after updating Ascendance.
+Each option contains the script, the animation bank, the great sword action guide files and the great sword hit data file. The Surge hits do no damage without the hit data file. An Ascendance Backport update replaces that file, so reinstall the WITH option after updating it.
 
 ## Install
 
 Needs [REFramework](https://github.com/praydog/REFramework).
 
 1. Close Wilds.
-2. Install the zip with Fluffy Mod Manager, or extract it into the game folder.
+2. Install the zip with Fluffy Mod Manager and enable one option, or extract the contents of one option folder (without its modinfo.ini) into the game folder.
 3. Start Wilds.
 
 Settings are saved to `reframework/data/gs_surge_combo.json`.
@@ -44,12 +44,13 @@ Online sharing is off by default. With it on in both games, both players see eac
 ## Not yet ported
 
 - Rise's stage III shout and two Rise effects on Vortex and Rising Slash.
+- The Rage Slash sound and its charge level and release effects.
 - Focus Mode is not supported.
 
 ## Compatibility
 
 - Built for Wilds build 26623353 with REFramework HDR 01473.
-- Do not combine it with another mod that replaces the great sword action guide or hit data files, other than through the Ascendance package.
+- Do not combine it with another mod that replaces the great sword action guide or hit data files, other than through the WITH Ascendance Backport option.
 
 ## What is in this repo
 
@@ -57,7 +58,7 @@ Online sharing is off by default. With it on in both games, both players see eac
 
 ## Credits
 
-praydog for REFramework. Long Sword Boost showed how to load a separate motion bank, Charge Blade Boost showed how to start an action from script, and NoFocusMode showed how to read the pad alongside the game. The Ascendance project for Ascendance, whose files the Ascendance package builds on.
+praydog for REFramework. Long Sword Boost showed how to load a separate motion bank, Charge Blade Boost showed how to start an action from script, and NoFocusMode showed how to read the pad alongside the game. LumineBot and the Ascendance project for the Ascendance Backport, whose files the WITH option builds on.
 
 ## License
 

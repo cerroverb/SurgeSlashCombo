@@ -1,4 +1,4 @@
--- Surge Slash Combo and Rage Slash for the great sword, v141.
+-- Surge Slash Combo and Rage Slash for the great sword, v142.
 -- Y = Falling Slash, B = Vortex Slash, Y + B = Rising Slash. LT + Y + B (sword sheathed) swaps between the Rise and the Wilds moveset.
 -- The Surge animations have a bank of their own and play on the game's Wide Slash action.
 -- Their hits use sets 1200 to 1218 with Rise's motion values, added to the hit data by build_rcol.py.
@@ -746,6 +746,11 @@ local function step(controller, hunter)
     if took > 0.1 and took < 6 then st.unit = st.unit + (took - st.unit) * 0.1 end
     st.now = st.now + 1; st.hunterObj = hunter; st.controllerObj = controller; st.idle = false
     local open = partner.open()
+    -- Ascendance's charge out of a landed Strong Charged Slash holds the charge until its own start animation reaches
+    -- a set frame. The Rage animation replaces that animation, so the charge stayed at level 0. Rise has the plain Rage charge there.
+    if cfg.rage and spirit_charge_index and not partner.boosted() and ascendance.rage_charge() then
+        if not st.rageOver then st.rageOver = true; request_action(hunter, spirit_charge_index, "rage charge (over Ascendance's landed charge)") end
+    else st.rageOver = nil end
     if open or GS_BRACER_BUSY == true or ascendance.busy() and not (cfg.rage and ascendance.rage_charge()) then
         st.boostAt = os.clock()
         if st.active or st.starting and not open then reset("boost move") end
