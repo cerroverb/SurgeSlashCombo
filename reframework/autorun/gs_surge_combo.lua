@@ -1,4 +1,4 @@
--- Surge Slash Combo and Rage Slash for the great sword, v142.
+-- Surge Slash Combo and Rage Slash for the great sword, v146.
 -- Y = Falling Slash, B = Vortex Slash, Y + B = Rising Slash. LT + Y + B (sword sheathed) swaps between the Rise and the Wilds moveset.
 -- The Surge animations have a bank of their own and play on the game's Wide Slash action.
 -- Their hits use sets 1200 to 1218 with Rise's motion values, added to the hit data by build_rcol.py.
@@ -425,6 +425,20 @@ local TURN = "turnDirection_MotionSequence(via.vec3, System.Single)"
 -- Rise: a short link and one charge loop lie between the tackle and the full charge pose. The sword rolls in the hand where
 -- they meet, so the link is left early and blended. Clip = next clip, its length, frames before the end, blend.
 RAGE.after = { [342] = { 341, 69, 8, 12 } }
+-- The game's full-charge flash and sound are events of its own just-charge clip. Rage shows Rise's animation, so the game's
+-- clip runs on a spare layer at a weight too small to see: the events fire at the game's moment, the pose stays Rise's.
+-- Layer the game leaves unused, weight, frames until after the last event, the game's just-charge phase.
+RAGE.just = { layer = 11, weight = 0.01, frames = 40, phase = 3 }
+function RAGE.game_just(hunter)
+    local action = hunter:get_BaseActionController():get_CurrentAction()
+    return action and action:get_field("_Phase") == RAGE.just.phase and action
+end
+function RAGE.start_just(motion, action)
+    local clip, layer = action:get_field("_JustChargeMotion"), motion:call("getLayer", RAGE.just.layer)
+    layer:call("set_BlendRate", RAGE.just.weight); layer:call("set_Enabled", true)
+    change(layer, clip & 0xFFF, 0, 0, clip >> 12)
+end
+function RAGE.stop_just(motion) motion:call("getLayer", RAGE.just.layer):call("set_Enabled", false) end
 local rg = { phase = nil, id = nil, len = 0, frame = 0, turnUntil = 0, turned = false, dir = nil, err = false }
 -- Rise's Rage boost (_GekkoDamageRate / _GekkoDamageCharge of PlayerUserDataGreatSword, Rise quest recording 9e8fd81):
 -- a release at charge level i is raised by rate[i] when the damage taken during the charge reached need[i], the
@@ -504,6 +518,11 @@ end
 local function rage_end_turn(hunter)
     if rg.turned then rg.turned = false; pcall(function() hunter:call("disableActionTurnDirection") end) end
 end
+-- A cancelled charge must not leave the game's full-charge clip running.
+function RAGE.finish(hunter)
+    rage_end_turn(hunter); rg.phase = nil
+    if rg.justAt then rg.justAt = nil; RAGE.stop_just(hunter:get_GameObject():call("getComponent(System.Type)", motion_t)) end
+end
 local function stick_dir(controller)
     local ok, d = pcall(function() return controller:get_field("_InputWorldDir") end)
     if ok and d and d.x * d.x + d.z * d.z > 0.04 then return d end
@@ -578,7 +597,7 @@ local function rage_step(controller, hunter, short, prevName, fromHook)
     local charging = short == "cSpiritCharge"
     local slashing = short == "cSpiritVerticalSlash" or short == "cSpiritVerticalSlash2"
     if not charging and not slashing then
-        if rg.phase then logf("rage: ended in %s", tostring(short)); rage_end_turn(hunter); rg.phase = nil end
+        if rg.phase then logf("rage: ended in %s", tostring(short)); RAGE.finish(hunter) end
         return
     end
     rg.hunter, rg.controller = hunter, controller
@@ -586,16 +605,19 @@ local function rage_step(controller, hunter, short, prevName, fromHook)
     local m = obj and obj:call("getComponent(System.Type)", motion_t); if not m then return end
     if not ensure_bank(m) then return end
     local layer = m:call("getLayer", 0); if not layer then return end
+    if rg.justAt and st.now - rg.justAt >= RAGE.just.frames then rg.justAt = nil; RAGE.stop_just(m) end
     local bank, id, frame = layer:call("get_MotionBankID"), layer:call("get_MotionID"), layer:call("get_Frame")
     local ours = bank == BANK and id == rg.id
     if charging then
         if rg.phase ~= "entry" and rg.phase ~= "loop" then
             local e = (prevName == "cStrongSideSlash" or prevName == "cSpiritSideSlash") and RAGE.entryWide
                 or prevName == "cTackle" and RAGE.entryTackle or RAGE.entry
-            rg.phase, rg.id, rg.len, rg.frame = "entry", e[1], e[2], 0
+            rg.phase, rg.id, rg.len, rg.frame, rg.justPlayed = "entry", e[1], e[2], 0, nil
             rg.t0, rg.yOff, rg.taken, rg.hp, rg.level, rg.boost, rg.hitAt = st.now, nil, 0, nil, nil, nil, nil
             play(layer, rg.id, 0, 8); logf("rage: charge entry %d over %d:%d (from %s)", rg.id, bank, id, tostring(prevName))
         elseif not ours then
+            local just = not rg.justPlayed and RAGE.game_just(hunter)
+            if just then rg.justPlayed, rg.justAt = true, st.now; RAGE.start_just(m, just) end
             play(layer, rg.id, rg.frame + 1, 0)     -- the game changed its own charge animation (level up): put ours back
         elseif rg.phase == "entry" and RAGE.after[rg.id] then
             local nx = RAGE.after[rg.id]
@@ -755,14 +777,14 @@ local function step(controller, hunter)
         st.boostAt = os.clock()
         if st.active or st.starting and not open then reset("boost move") end
         st.pendAt, st.want, st.upg, st.upgrade, st.chargeLink, st.drawOver, st.drawAt, st.drawTried, st.pass, st.lastName = nil, nil, nil, false, nil, nil, nil, nil, false, ""
-        if rg.phase then rage_end_turn(hunter); rg.phase = nil end
+        if rg.phase then RAGE.finish(hunter) end
         if open then note_chord(controller) end
         return
     end
     if not cfg.enabled then
         st.idle = true
         if st.active or st.starting then reset("disabled") end
-        if rg.phase then rage_end_turn(hunter); rg.phase = nil end
+        if rg.phase then RAGE.finish(hunter) end
         return
     end
     st.gs = hunter:get_WeaponType() == 0
@@ -1144,7 +1166,8 @@ local function on_request(args)
         if cfg.rage and cfg.rage_rise_timing and not partner.boosted() and idx == spirit_charge_index and st.scsFrame and st.scsFrame < RAGE.riseEntryFrame then
             skip, skipFail = true, true; return      -- Rise: the Rage charge cannot start before frame 71 of the Strong Charged Slash
         end
-        if cfg.rage and cfg.rage_shortcut and REDIRECT[idx] == "F" and not st.active and not st.starting and spirit_charge_index and NEUTRAL[st.lastName or ""] then
+        -- Test option, also in the Wilds moveset, where the same request starts the game's own True Charge.
+        if cfg.rage_shortcut and REDIRECT[idx] == "F" and not st.active and not st.starting and spirit_charge_index and NEUTRAL[st.lastName or ""] then
             if request_action(h, spirit_charge_index, "rage charge (test shortcut)") then skip = true; return end
         end
         if cfg.surge and st.bankReady and not cfg.offset_hold and (idx == parry_index or idx == parry_index2) then
@@ -1467,7 +1490,7 @@ re.on_draw_ui(function()
         if imgui.button("Swap moveset now") then swap_moveset() end
         box("Online: show my moves to players who also have this mod", cfg, "online")
         if online.err then imgui.text("   stopped after an error: " .. online.err) end
-        box("Y from standing or walking starts the Rage Slash charge", cfg, "rage_shortcut")
+        box("Y from standing or walking starts the Rage Slash charge (the True Charge in the Wilds moveset)", cfg, "rage_shortcut")
         box("Write a log file (for reporting problems)", cfg, "log")
         imgui.text("Status: " .. st.status)
         imgui.tree_pop()
