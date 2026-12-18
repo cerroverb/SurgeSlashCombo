@@ -43,7 +43,6 @@ Online sharing is off by default. With it on in both games, both players see eac
 
 ## Not yet ported
 
-- Turning toward the stick during Falling Slash and Rising Slash.
 - Rise's stage III shout and two Rise effects on Vortex and Rising Slash.
 - Rise's own Rage Slash effects at each charge level and on the release.
 - Focus Mode is not supported.
