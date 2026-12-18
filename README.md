@@ -2,7 +2,7 @@
 
 A REFramework mod for Monster Hunter Wilds that brings the great sword's Surge Slash Combo and Rage Slash from Monster Hunter Rise to Wilds.
 
-**Version 0.2.5, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
+**Version 0.2.6, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
 
 ## Moves
 
@@ -14,6 +14,7 @@ A REFramework mod for Monster Hunter Wilds that brings the great sword's Surge S
 - Strong Wide Slash, then B = Vortex Slash II. Strong Charged Slash, then Y + B = Rising Slash II.
 - Rage Slash replaces True Charged Slash. At full charge it plays the game's own full-charge sound and flash, at the same moment as the True Charged Slash.
 - Vortex Slash III and the Rage charge have hyper armor, as in Rise. The Rage Slash itself has none, as in Rise.
+- The action guide shows Rise's own move names in the game's text language.
 - LT + Y + B with the sword sheathed swaps between the Rise moveset and the unchanged Wilds moveset.
 
 ## Package

@@ -1,4 +1,4 @@
--- Surge Slash Combo and Rage Slash for the great sword, v146.
+-- Surge Slash Combo and Rage Slash for the great sword, v147.
 -- Y = Falling Slash, B = Vortex Slash, Y + B = Rising Slash. LT + Y + B (sword sheathed) swaps between the Rise and the Wilds moveset.
 -- The Surge animations have a bank of their own and play on the game's Wide Slash action.
 -- Their hits use sets 1200 to 1218 with Rise's motion values, added to the hit data by build_rcol.py.
@@ -152,7 +152,9 @@ local WIDE_TO_VORTEX = { anim = 216, from = 152, to = 174 }
 local SCS_TO_RISING = { from = 70, to = 158 }
 local CONT = { [DRAW] = { at = 97, next = 213 } }
 local OFFHOLD = { [215] = 29, [220] = 31, [221] = 49 }   -- last frame before the sword meets the ground in each Rising Slash
-local HOLD = 10         -- Y+B still held this long after a Rising Slash starts = offset charge instead (60ths of a second)
+-- Y+B still held this long after a Rising Slash starts = offset charge instead (60ths of a second). At 10 an ordinary
+-- press held until the move came out turned into the offset charge.
+local HOLD = 20
 local BUFFER = 25      -- frames an early press is remembered
 local CHORD = 2        -- frames to wait for the second button of Y+B
 
