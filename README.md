@@ -2,7 +2,7 @@
 
 A REFramework mod for Monster Hunter Wilds that brings the Surge Slash Combo and Rage Slash great sword moves from Monster Hunter Rise: Sunbreak to Wilds.
 
-**Version 0.2.1, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
+**Version 0.2.2, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
 
 ## Moves
 
@@ -19,8 +19,8 @@ A REFramework mod for Monster Hunter Wilds that brings the Surge Slash Combo and
 
 There are two zips on the release page. Install only one of them.
 
-- **Surge Slash Combo 0.2.1**: for Surge alone.
-- **Surge Slash Combo 0.2.1 for Ascendance**: for use with Ascendance. Install Ascendance first and this package second, and let it replace Ascendance's great sword action guide and hit data files. It holds Ascendance's own files with the Surge entries added.
+- **Surge Slash Combo 0.2.2**: for Surge alone.
+- **Surge Slash Combo 0.2.2 for Ascendance**: for use with Ascendance. Install Ascendance first and this package second, and let it replace Ascendance's great sword action guide and hit data files. It holds Ascendance's own files with the Surge entries added.
 
 Each zip contains the script, the animation bank, the great sword action guide files and the great sword hit data file. The Surge hits do no damage without the hit data file. An Ascendance update replaces that file, so reinstall the Ascendance package after updating Ascendance.
 
