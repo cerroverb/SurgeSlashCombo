@@ -1,4 +1,4 @@
--- Surge Slash Combo and Rage Slash for the great sword, v140.
+-- Surge Slash Combo and Rage Slash for the great sword, v141.
 -- Y = Falling Slash, B = Vortex Slash, Y + B = Rising Slash. LT + Y + B (sword sheathed) swaps between the Rise and the Wilds moveset.
 -- The Surge animations have a bank of their own and play on the game's Wide Slash action.
 -- Their hits use sets 1200 to 1218 with Rise's motion values, added to the hit data by build_rcol.py.
@@ -52,7 +52,7 @@ function partner.asking() return ascendance.asking or GS_BRACER_OWN == true end
 
 -- The hits in this bank use the game's own Wide Slash and Rising Slash hit data. Rising Slash III also has the weakest offset hit of the
 -- Offset Rising Slash while the sword comes out of the ground.
-local BANK, PATH = 9500, "gs_surge/motion/gs_surge_v35.motbank"
+local BANK, PATH = 9500, "gs_surge/motion/gs_surge_v36.motbank"
 local CARRIER = "app.Wp00Action.cSideSlash"
 local NEUTRAL = { cIdle = true, cMove = true, cMoveStop = true, cIdleTurn = true, cAttackToWalk = true, cAttackToWalkLater = true }
 local FIRST = { F = 213, V = 214, R = 215 }
