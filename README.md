@@ -1,6 +1,6 @@
 # Surge Slash Combo
 
-A REFramework mod for Monster Hunter Wilds that brings the Surge Slash Combo and Rage Slash great sword moves from Monster Hunter Rise: Sunbreak to Wilds.
+A REFramework mod for Monster Hunter Wilds that brings the great sword's Rage Slash from Monster Hunter Rise and Surge Slash Combo from Rise: Sunbreak to Wilds.
 
 **Version 0.2.5, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
 
