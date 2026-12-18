@@ -1,4 +1,4 @@
--- Surge Slash Combo and Rage Slash for the great sword, v138.
+-- Surge Slash Combo and Rage Slash for the great sword, v139.
 -- Y = Falling Slash, B = Vortex Slash, Y + B = Rising Slash. LT + Y + B (sword sheathed) swaps between the Rise and the Wilds moveset.
 -- The Surge animations have a bank of their own and play on the game's Wide Slash action.
 -- Their hits use sets 1200 to 1218 with Rise's motion values, added to the hit data by build_rcol.py.
@@ -774,7 +774,9 @@ local function step(controller, hunter)
         end)
     end
     if cfg.rage or rg.phase then
-        local okr, errr = pcall(rage_step, controller, hunter, cfg.rage and short or nil, prevName)
+        -- A charge begun boosted is Ascendance's Destruction. Only a Rage charge already running when the boost begins stays.
+        local rage = cfg.rage and (rg.phase or not ascendance.boosted())
+        local okr, errr = pcall(rage_step, controller, hunter, rage and short or nil, prevName)
         if not okr and tostring(errr) ~= st.lastErr then st.lastErr = tostring(errr); logf("ERROR rage: %s", st.lastErr) end
     end
     RISE_CHARGE.step(hunter, short)
