@@ -1,7 +1,8 @@
--- Surge Slash Combo and Rage Slash for the great sword, version 0.1 (prototype).
--- Y = Falling Slash, B = Vortex Slash, Y + B = Rising Slash. LT + Y + B swaps between the Rise and the Wilds moveset.
+-- Surge Slash Combo and Rage Slash for the great sword, v138.
+-- Y = Falling Slash, B = Vortex Slash, Y + B = Rising Slash. LT + Y + B (sword sheathed) swaps between the Rise and the Wilds moveset.
 -- The Surge animations have a bank of their own and play on the game's Wide Slash action.
--- Works with Great Sword Boost through the GS_ globals, they are nil without it.
+-- Their hits use sets 1200 to 1218 with Rise's motion values, added to the hit data by build_rcol.py.
+-- Works with Ascendance (LumineBot/Ascendance): it reads Ascendance's modules, nothing changes without it.
 -- Bank loading after Long Sword Boost, starting an action after Charge Blade Boost, key reading after NoFocusMode.
 -- Checked first: if a game update renames it, nothing of this mod may stay half active.
 local INPUT = sdk.find_type_definition("app.cPlayerCommandController"); INPUT = INPUT and INPUT:get_method("mergeAndUpdateInput")
@@ -17,9 +18,41 @@ do
     cfg.scrolls[1] = { surge = rise.surge ~= false, rage = rise.rage ~= false }
 end
 
+-- Ascendance (LumineBot/Ascendance) owns the great sword while one of its moves runs. Its modules are read where they
+-- are. Its own action requests are marked, so the request hook below leaves them to the game.
+local ascendance = { asking = false }
+do
+    local function module(name) local m = package.loaded["ascendance." .. name]; return type(m) == "table" and m or nil end
+    local function on() local core = module("core"); return core ~= nil and type(core.cfg) == "table" and core.cfg.enabled == true end
+    function ascendance.busy() local wp00 = module("wp00"); return on() and wp00 ~= nil and wp00.host ~= nil end
+    -- Its charge out of a landed Strong Charged Slash is where Rise has the Rage charge, so the Rage animation goes over it.
+    function ascendance.rage_charge() local wp00 = module("wp00"); return on() and wp00 ~= nil and wp00.host ~= nil and wp00.host.name == "hit_true" end
+    function ascendance.boosted() local boost = module("boost"); return on() and boost ~= nil and boost.active == true end
+    function ascendance.watch()
+        local core = module("core")
+        if not core or ascendance.watched == core or type(core.request_action) ~= "function" then return end
+        local request = core.request_action
+        core.request_action = function(...)
+            ascendance.asking = true
+            local ok, result = pcall(request, ...)
+            ascendance.asking = false
+            if not ok then error(result, 0) end
+            return result
+        end
+        ascendance.watched = core
+    end
+end
+-- Great Sword Boost shares its state through the GS_ globals, nil without it. GS_BRACER_BUSY is true while one of its
+-- moves runs and "open" while a move asked for after it may already be starting. Both mods are asked here.
+local partner = {}
+function partner.busy() return ascendance.busy() or GS_BRACER_BUSY == true end
+function partner.open() return GS_BRACER_BUSY == "open" end
+function partner.boosted() return ascendance.boosted() or GS_BRACER_BOOST == true end
+function partner.asking() return ascendance.asking or GS_BRACER_OWN == true end
+
 -- The hits in this bank use the game's own Wide Slash and Rising Slash hit data. Rising Slash III also has the weakest offset hit of the
 -- Offset Rising Slash while the sword comes out of the ground.
-local BANK, PATH = 9500, "gs_surge/motion/gs_surge_v31.motbank"
+local BANK, PATH = 9500, "gs_surge/motion/gs_surge_v35.motbank"
 local CARRIER = "app.Wp00Action.cSideSlash"
 local NEUTRAL = { cIdle = true, cMove = true, cMoveStop = true, cIdleTurn = true, cAttackToWalk = true, cAttackToWalkLater = true }
 local FIRST = { F = 213, V = 214, R = 215 }
@@ -67,8 +100,9 @@ RISE[217] = { { from = 132, to = 189, pre = 30, blend = 10, charge = true, only 
 RISE[219] = { { from = 90, to = 160, pre = 30, blend = 10, charge = true, only = "F" }, { from = 195, to = 0, pre = 20, blend = 10, again = true } }
 RISE[221] = { { from = 120, to = 170, pre = 30, blend = 15, charge = true, only = "F" }, { from = 185, to = 0, pre = 20, blend = { F = 20, V = 10, R = 20 }, again = true } }
 RISE[DRAW] = { { from = 74, to = 0, pre = 30, blend = 14 } }
--- When the Boost Driver may cut in: { a press is remembered from, the driver starts at }. The beta's rows for the Wide and Rising Slash,
--- moved with the other follow-up windows of each Surge animation. Without it the driver would start in the middle of a swing.
+-- For Great Sword Boost, when the Boost Driver may cut in: { a press is remembered from, the driver starts at }. The beta's rows
+-- for the Wide and Rising Slash, moved with the other follow-up windows of each Surge animation. Without it the driver would
+-- start in the middle of a swing.
 GS_SURGE_DRIVER_WINDOW = { [213] = { 40, 64 }, [214] = { 33, 61 }, [215] = { 60, 78 }, [216] = { 26, 50 }, [217] = { 52, 78 }, [218] = { 38, 62 }, [219] = { 48, 74 }, [220] = { 39, 57 }, [221] = { 81, 99 }, [326] = { 30, 57 }, [329] = { 50, 110 } }
 -- From which frame the boost can be switched off during a slash. In the beta that is where a move's dodge window opens.
 GS_SURGE_SWITCH_FROM = { [213] = 90, [214] = 85, [215] = 90, [216] = 95, [217] = 135, [218] = 70, [219] = 105, [220] = 90, [221] = 135, [326] = 90, [329] = 125 }
@@ -82,8 +116,9 @@ do
 end
 -- Out of the game's offset charge (a tapped Y+B after an Offset Rising Slash) the sword is as far from the Rising Slash's
 -- first pose as after a Rising Slash III, so Rise's blend for that restart is used.
--- Out of a Boost move: the game's own default blend into its slashes. The shorter start blend would snap there.
-local BOOST_BANK, BOOST_BLEND = 9511, 10
+-- Out of a Boost move (Ascendance's bank 520, Great Sword Boost's 9511): the game's own default blend into its slashes.
+-- The shorter start blend would snap there.
+local BOOST_BANK, BRACER_BANK, BOOST_BLEND = 520, 9511, 10
 local GAME_SLASH = { [213] = true, [214] = true, [215] = true, [216] = true, [217] = true, [218] = true, [219] = true, [220] = true }      -- bank 20: out of these the game fades over 10 frames too
 local BOOST_FADE = 1.0       -- seconds: the step after a Boost move is still fading out of its pose for this long
 local START_BLEND, OFFSET_START_BLEND = 6, RISE[221][2].blend.R
@@ -92,18 +127,29 @@ local START_BLEND, OFFSET_START_BLEND = 6, RISE[221][2].blend.R
 local OFFSET_SLASH = { cParrySlash = true, cParrySlashForward = true }
 local OFFSET_OUT = { pre = 61, from = 78, to = 140 }
 -- After an offset move the hunter faces far away from where a Surge slash starts, and a plain blend pulls the arms through the body.
--- Part of one of Rise's link animations turns the hunter first: { link, its first frame, its last frame, frame of the slash, blend }.
+-- Part of one of Rise's link animations turns the hunter first: { link, its first frame, its last frame, frame of the slash, blend,
+-- the slash when it is not the first one }.
 local WAY_BLEND = 14
 local AFTER_OFFSET = { F = { blend = 20 }, V = { 313, 8, 22, 15, 10 }, R = { 302, 0, 14, 24, 6 } }
 local AFTER_CROSS = { F = { blend = 20 }, V = { 325, 0, 14, 18, 10 }, R = { 323, 8, 26, 27, 10 } }
 local WAYS = {
-    [20] = { [476] = AFTER_OFFSET, [477] = AFTER_OFFSET, [483] = AFTER_CROSS },
+    -- Strong Charged Slash (237 = Rise 105): Y + B goes through Rise's link 394 into Rising Slash II from its frame 38.
+    -- Strong Wide Slash (216 = Rise 107): B goes through Rise's link 393 into Vortex Slash II from its frame 30.
+    [20] = { [476] = AFTER_OFFSET, [477] = AFTER_OFFSET, [483] = AFTER_CROSS, [237] = { R = { 338, 0, 33, 38, 0, 220 } },
+             [216] = { V = { 343, 0, 29, 30, 0, 218 } } },
     [BOOST_BANK] = {
+        [50] = { F = { 308, 0, 14, 21, 12 }, V = AFTER_OFFSET.V, R = { 324, 20, 34, 27, 10 } },
+        [56] = { F = { 313, 12, 26, 9, 12 }, V = { 325, 0, 14, 18, 10 }, R = { 304, 4, 18, 12, 10 } },
+        [53] = AFTER_CROSS,
+    },
+    [BRACER_BANK] = {
         [310] = { F = { 308, 0, 14, 21, 12 }, V = AFTER_OFFSET.V, R = { 324, 20, 34, 27, 10 } },
         [311] = { F = { 313, 12, 26, 9, 12 }, V = { 325, 0, 14, 18, 10 }, R = { 304, 4, 18, 12, 10 } },
         [312] = AFTER_CROSS,
     },
 }
+local WIDE_TO_VORTEX = { anim = 216, from = 152, to = 174 }
+local SCS_TO_RISING = { from = 70, to = 158 }
 local CONT = { [DRAW] = { at = 97, next = 213 } }
 local OFFHOLD = { [215] = 29, [220] = 31, [221] = 49 }   -- last frame before the sword meets the ground in each Rising Slash
 local HOLD = 10         -- Y+B still held this long after a Rising Slash starts = offset charge instead (60ths of a second)
@@ -111,10 +157,10 @@ local BUFFER = 25      -- frames an early press is remembered
 local CHORD = 2        -- frames to wait for the second button of Y+B
 
 local st = { now = 0, unit = 1, active = false, cur = nil, link = nil, want = nil, wantAt = -999, pendAt = nil, pendY = false, pendB = false,
-    starting = nil, startAt = 0, status = "idle", lastErr = "", swapPend = nil, swapLock = false, rHold = nil, chargeLink = nil, variant = nil, lastName = "", own = false, pass = false, startFrame = 0, upg = nil, upgrade = false, pressN = nil, notice = nil, noticeUntil = 0 }
+    starting = nil, startAt = 0, status = "idle", lastErr = "", swapLock = false, rHold = nil, chargeLink = nil, variant = nil, lastName = "", own = false, pass = false, startFrame = 0, upg = nil, upgrade = false, pressN = nil, notice = nil, noticeUntil = 0 }
 
 -- RB + Y + B rarely lands in one frame. Until it is clear that a lone Y or B was meant, and while the Rise draw only covers the
--- game's draw, the Boost Driver may still start. Boost reads "no window" as "at once".
+-- game's draw, the Boost Driver of Great Sword Boost may still start. Boost reads "no window" as "at once".
 do
     local real = {}
     for _, id in ipairs({ FIRST.F, FIRST.V, DRAW }) do real[id], GS_SURGE_DRIVER_WINDOW[id] = GS_SURGE_DRIVER_WINDOW[id], nil end
@@ -192,7 +238,7 @@ end
 -- So the clip is sent along in the game's own message for changes inside an action.
 local online = {}
 do
-    local MARK, VERSION, FIRST_CLIP, BOOST_MARK = 0x5E, 1, 200, 0xB5      -- the marks are agreed with the Great Sword Boost mod
+    local MARK, VERSION, FIRST_CLIP, BOOST_MARK, BRACER_MARK = 0x5E, 1, 200, 0xA5, 0xB5      -- online.lua of Ascendance, Great Sword Boost
     local SEND = "sendPacket_ActionInternalSync(System.Boolean, System.UInt32)"
     -- Other actions (idle, guard, tackle) read this number themselves and would misbehave in a game without the mod.
     local CARRIERS = {}
@@ -216,7 +262,7 @@ do
         local ok, err = pcall(send_waiting); waiting = nil
         if not ok then online.err = tostring(err); logf("ERROR online, sending switched off: %s", online.err) end
     end)
-    function online.is_boost(value) return value >> 24 == BOOST_MARK end
+    function online.is_boost(value) return value >> 24 == BOOST_MARK or value >> 24 == BRACER_MARK end
     function online.is_ours(value) return value >> 16 == MARK << 8 | VERSION end
     function online.unpack(value) return (value >> 8 & 0xFF) + FIRST_CLIP, (value >> 1 & 0x7F) * 2, (value & 1) * 8 end
 end
@@ -324,15 +370,16 @@ local function way_in(layer, button)
     local w = st.way and st.way[button]
     if not w or not w[1] then return false end
     play(layer, w[1], w[2], WAY_BLEND)
-    st.link = { id = w[1], len = w[3] + 2, next = FIRST[button], enter = w[4], out = w[5], way = true }
+    st.link = { id = w[1], len = w[3] + 2, next = w[6] or FIRST[button], enter = w[4], out = w[5], way = true }
     st.blend = w[4] + w[5]
-    logf("way in: %d f%d-%d, then %d f%d", w[1], w[2], w[3], FIRST[button], w[4])
+    logf("way in: %d f%d-%d, then %d f%d", w[1], w[2], w[3], st.link.next, w[4])
     return true
 end
 
 local function reset(why)
     if st.active or st.starting then logf("end: %s", why) end
     st.active, st.cur, st.link, st.starting, st.want, st.rHold, st.upg, st.way = false, nil, nil, nil, nil, nil, nil, nil
+    st.moveTurn = nil       -- a string that starts straight in a turning move must not take over an old turn
     st.status = "idle (" .. why .. ")"; st.startId = nil; st.wantSeen = nil
 end
 
@@ -364,7 +411,7 @@ local function swap_moveset()
     cfg.scroll = (cfg.scroll == 1) and 2 or 1; apply_scroll(); save()
     st.notice = set_name(cfg.scroll)
     st.noticeUntil = os.clock() + 1.8
-    st.swapPend, st.swapLock, st.want, st.pendAt = nil, true, nil, nil
+    st.swapLock, st.want, st.pendAt = true, nil, nil
     logf("moveset swapped: %s", st.notice)
 end
 
@@ -379,12 +426,126 @@ local TURN = "turnDirection_MotionSequence(via.vec3, System.Single)"
 -- they meet, so the link is left early and blended. Clip = next clip, its length, frames before the end, blend.
 RAGE.after = { [342] = { 341, 69, 8, 12 } }
 local rg = { phase = nil, id = nil, len = 0, frame = 0, turnUntil = 0, turned = false, dir = nil, err = false }
+-- Rise's Rage boost (_GekkoDamageRate / _GekkoDamageCharge of PlayerUserDataGreatSword, Rise quest recording 9e8fd81):
+-- a release at charge level i is raised by rate[i] when the damage taken during the charge reached need[i], the
+-- overcharge counts as level 2. Damage taken is the health lost while charging, before the charge's own damage cut.
+-- meat is Rise's _MeatCoef, set on every release at level 2 and above (Rise recording: Lv3/Lv2 damage = 1.3/1.2).
+RAGE.boost = { rate = { 1.1, 1.2, 1.3, 1.4, 1.5 }, need = { 5, 10, 15, 20, 25 }, meat = { 1, 1, 1.2, 1.3 }, overcharge = 2, cut = 0.5, hitFrames = 3 }
+function RAGE.boost.health(hunter) return hunter:call("get_HunterHealth"):call("get_HealthMgr"):call("get_Health") end
+function RAGE.boost.track(hunter)
+    local hp = RAGE.boost.health(hunter)
+    -- only health lost right after a hit counts, so poison and other damage over time do not build the boost
+    if rg.hp and hp < rg.hp and rg.hitAt and st.now - rg.hitAt <= RAGE.boost.hitFrames then rg.taken = rg.taken + rg.hp - hp end
+    rg.hp = hp
+    local handling = hunter:call("get_WeaponHandling")
+    rg.level = handling:get_field("_IsOverheat") and RAGE.boost.overcharge or handling:get_field("_ChargeLevel")
+end
+function RAGE.boost.at_release()
+    local i = (rg.level or 0) + 1
+    local raw = (rg.taken or 0) / (1 - RAGE.boost.cut)
+    local rate = (raw >= RAGE.boost.need[i] and RAGE.boost.rate[i] or 1) * RAGE.boost.meat[i]
+    rg.taken, rg.level = 0, nil       -- a later release without its own charge must not reuse this one
+    rg.boost = rate ~= 1 and rate or nil
+    logf("rage: %.1f damage taken during the charge, level %d, release x%.2f", raw, i - 1, rate)
+end
+-- Rise's charge times (Rise great sword recording, in seconds at rate 1): levels 1 to 3, then the overcharge that drops
+-- the hit to level 2. The game's timer is moved so its own levels and overheat come at these times, with Rise's rate
+-- (1.5 for a Strong Charge out of a stage III move, KyoTameTimeRateStyleChange). The game's step is kept, so frame
+-- rate and charge skills stay the game's. The game's times are read once from its great sword data.
+local RISE_CHARGE = { times = { 0, 46 / 60, 90 / 60, 128 / 60, 164 / 60 }, wait = 15, game = {},
+    kinds = { cStrongCharge = { rate = 1.5, field = "_ChargeParam_Strong" }, cSpiritCharge = { rate = 1, field = "_ChargeParam_Spirit" } } }
+function RISE_CHARGE.game_times(field)
+    if RISE_CHARGE.game[field] ~= nil then return RISE_CHARGE.game[field] end
+    local ok, err = pcall(RISE_CHARGE.read_times, field)
+    if not ok then logf("ERROR charge times %s not read, the game's own times stay: %s", field, tostring(err)); RISE_CHARGE.game[field] = false end
+    return RISE_CHARGE.game[field]
+end
+function RISE_CHARGE.read_times(field)
+    local manager = sdk.get_managed_singleton("app.PlayerManager")
+    local param = manager:call("get_Catalog"):call("get_Wp00ActionParam")
+    local charge = param:get_field(field)
+    local list, times, overheat = charge:get_field("_Time"), { 0 }, charge:get_field("_OverheatTime")
+    for i = 0, list:get_size() - 1 do
+        local t = list:get_element(i)
+        if type(t) ~= "number" then t = t:get_field("m_value") end      -- a float array element comes boxed as System.Single
+        if t > times[#times] then times[#times + 1] = t end
+    end
+    times[#times + 1] = overheat
+    local fits = #times == #RISE_CHARGE.times and overheat > times[#times - 1]
+    logf("charge times %s: %s%s", field, table.concat(times, " "), fits and "" or ", not three levels and an overheat: Rise's times are not used")
+    RISE_CHARGE.game[field] = fits and times or false
+end
+function RISE_CHARGE.to_game(rise, game)
+    local r = RISE_CHARGE.times
+    for i = 2, #r do
+        if rise < r[i] then return game[i - 1] + (rise - r[i - 1]) * (game[i] - game[i - 1]) / (r[i] - r[i - 1]) end
+    end
+    return game[#game] + rise - r[#r]
+end
+function RISE_CHARGE.step(hunter, short)
+    local kind = RISE_CHARGE.kinds[short]
+    if kind and not st.riseCharge and short == "cSpiritCharge" and cfg.rage and not partner.boosted() then
+        st.riseCharge = { kind = short, at = st.now }
+    end
+    local c = st.riseCharge
+    if not c then return end
+    if short ~= c.kind then
+        if c.last or st.now - c.at > RISE_CHARGE.wait then st.riseCharge = nil end
+        return
+    end
+    local game = RISE_CHARGE.game_times(kind.field)
+    if not game then return end
+    local handling = hunter:call("get_WeaponHandling")
+    local t = handling:get_field("_ChargeTimer")
+    c.rise = (c.rise or 0) + math.max(t - (c.last or 0), 0) * kind.rate
+    c.last = RISE_CHARGE.to_game(c.rise, game)
+    handling:set_field("_ChargeTimer", c.last)
+end
 local function rage_end_turn(hunter)
     if rg.turned then rg.turned = false; pcall(function() hunter:call("disableActionTurnDirection") end) end
 end
 local function stick_dir(controller)
     local ok, d = pcall(function() return controller:get_field("_InputWorldDir") end)
     if ok and d and d.x * d.x + d.z * d.z > 0.04 then return d end
+end
+-- Rise turns these moves toward the held stick (Rise great sword recording). Per move: degrees a frame, the most in all,
+-- the first frame's turn, the link frames that turn, and the clips and their frames that turn. id nil = the carrier
+-- has ended. Vortex Slash II turns 12 and 3 on its link's frames 2 and 3, then from frame 31 of the move, hit stop
+-- included. Falling Slash III, Rising Slash II and the Falling and Rising links do not turn in Rise.
+local MOVE_TURN = {
+    [218] = { rate = 3, most = 45, first = 12, link = { 2, 3 }, clips = { [252] = true, [218] = true }, from = 31, to = 999 },
+    [219] = { rate = 2.8, most = 45, first = 2.8, clips = { [219] = true, [248] = true }, from = 34, to = 51 },
+    [216] = { rate = 1.5, most = 15, first = 1.5, clips = { [216] = true }, from = 32, to = 42 },     -- Falling Slash II
+    [221] = { rate = 0.7, most = 45, first = 0.7, clips = { [221] = true }, from = 50, to = 114 },   -- Rising Slash III
+}
+-- The split start clip of a move (SPLIT) runs as a link but holds the move's own frames, so clips are checked first.
+-- The link turns once per Rise link frame. Above 60 frames a second a link frame lasts more than one game frame.
+function MOVE_TURN.turns(rule, t, id, frame)
+    if rule.clips[id] then return frame >= rule.from and frame < rule.to end
+    if not (rule.link and st.link and id == st.link.id and frame >= rule.link[1]) then return false end
+    t.linkSteps = (t.linkSteps or 0) + 1
+    return t.linkSteps <= rule.link[2] - rule.link[1] + 1
+end
+function MOVE_TURN.step(controller, hunter, id, frame)
+    local move = st.link and st.link.next or st.cur
+    local rule = id and MOVE_TURN[move]
+    local t = st.moveTurn
+    if not rule then
+        if t then st.moveTurn = nil; pcall(function() hunter:call("disableActionTurnDirection") end) end
+        return
+    end
+    if not t or t.move ~= move then t = { move = move, left = rule.most, step = rule.first }; st.moveTurn = t end
+    if t.left <= 0 or not MOVE_TURN.turns(rule, t, id, frame) then return end
+    local d = stick_dir(controller)
+    if not d then return end
+    local f = hunter:get_GameObject():get_Transform():call("get_AxisZ")
+    local len, fl = math.sqrt(d.x * d.x + d.z * d.z), math.sqrt(f.x * f.x + f.z * f.z)
+    local tx, tz, fx, fz = d.x / len, d.z / len, f.x / fl, f.z / fl
+    local ang = math.deg(math.acos(math.max(-1, math.min(1, fx * tx + fz * tz))))
+    local deg = math.min(t.step * st.unit, t.left, ang)
+    t.step, t.left = rule.rate, t.left - deg
+    local a = math.rad(fx * tz - fz * tx >= 0 and deg or -deg)
+    hunter:call(TURN, Vector3f.new(fx * math.cos(a) - fz * math.sin(a), 0, fx * math.sin(a) + fz * math.cos(a)), 180.0)
 end
 -- Rise: the character does NOT rotate while charging. The direction held on the stick is applied when the slash is
 -- released, during its wind-up. Here the turn is spread evenly over the wind-up frames so it reads as part of the swing.
@@ -432,7 +593,7 @@ local function rage_step(controller, hunter, short, prevName, fromHook)
             local e = (prevName == "cStrongSideSlash" or prevName == "cSpiritSideSlash") and RAGE.entryWide
                 or prevName == "cTackle" and RAGE.entryTackle or RAGE.entry
             rg.phase, rg.id, rg.len, rg.frame = "entry", e[1], e[2], 0
-            rg.t0, rg.yOff = st.now, nil
+            rg.t0, rg.yOff, rg.taken, rg.hp, rg.level, rg.boost, rg.hitAt = st.now, nil, 0, nil, nil, nil, nil
             play(layer, rg.id, 0, 8); logf("rage: charge entry %d over %d:%d (from %s)", rg.id, bank, id, tostring(prevName))
         elseif not ours then
             play(layer, rg.id, rg.frame + 1, 0)     -- the game changed its own charge animation (level up): put ours back
@@ -453,6 +614,11 @@ local function rage_step(controller, hunter, short, prevName, fromHook)
                 if spirit1_index then request_action(hunter, spirit1_index, "rage release") end
             end
         end
+        -- after the release request, so a failed read can only switch the boost off, never hold the charge
+        if not fromHook and not RAGE.boost.off then
+            local ok, err = pcall(RAGE.boost.track, hunter)
+            if not ok then logf("ERROR rage boost off, health not read: %s", tostring(err)); RAGE.boost.off = true end
+        end
         return      -- no turning during the charge (as in Rise)
     end
     -- release
@@ -467,6 +633,7 @@ local function rage_step(controller, hunter, short, prevName, fromHook)
             end)
         end
         rg.dir = d
+        RAGE.boost.at_release()
         -- Released early, the body still faces up to 100 degrees away from the slash. A short blend makes it spin round.
         local early = rg.phase == "entry" and rg.id ~= 341 and rg.len - rg.frame > 24
         if backward then
@@ -495,20 +662,21 @@ end
 local GUIDE_BASE, GUIDE_SIDE = 95000000, 225253952
 -- vanilla guide id -> its variant, per option set (1 = Surge on, 2 = Rage on, 3 = both); generated with the data files
 local GUIDE_VAR = {
-    [1] = { [-2072799872] = 95001000, [-1804493312] = 95001002, [-1769468672] = 95001003, [-1673173760] = 95001005, [-1048909184] = 95001009, [-646299520] = 95001014, [-421454208] = 95001015, [6220] = 95001022, [8457] = 95001023, [9436] = 95001024, [22640] = 95001026, [25464] = 95001027, [146633456] = 95001030, [190453744] = 95001031, [225253952] = 95001033, [276684864] = 95001034, [506494304] = 95001036, [965163840] = 95001039, [1055490688] = 95001040, [1078484480] = 95001041, [1081794688] = 95001042, [1449509120] = 95001046, [1652940800] = 95001048, [2095506176] = 95001051 },
-    [2] = { [-1769468672] = 95002003, [-1688233344] = 95002004, [-1634469120] = 95002006, [-1298833664] = 95002007, [-1156222080] = 95002008, [18420] = 95002025, [218188736] = 95002032, [559772672] = 95002037, [1248748160] = 95002043, [1405301888] = 95002045, [1449509120] = 95002046, [2095506176] = 95000329 },
-    [3] = { [-2072799872] = 95003000, [-1804493312] = 95003002, [-1769468672] = 95003003, [-1688233344] = 95003004, [-1673173760] = 95003005, [-1634469120] = 95003006, [-1298833664] = 95003007, [-1156222080] = 95003008, [-1048909184] = 95003009, [-646299520] = 95003014, [-421454208] = 95003015, [6220] = 95003022, [8457] = 95003023, [9436] = 95003024, [18420] = 95003025, [22640] = 95003026, [25464] = 95003027, [146633456] = 95003030, [190453744] = 95003031, [218188736] = 95003032, [225253952] = 95003033, [276684864] = 95003034, [506494304] = 95003036, [559772672] = 95003037, [965163840] = 95003039, [1055490688] = 95003040, [1078484480] = 95003041, [1081794688] = 95003042, [1248748160] = 95003043, [1405301888] = 95003045, [1449509120] = 95003046, [1652940800] = 95003048, [2095506176] = 95000330 },
+    [1] = { [-2072799872] = 95001000, [-1804493312] = 95001002, [-1769468672] = 95001003, [-1673173760] = 95001005, [-1048909184] = 95001009, [-1022273984] = 95001010, [-646299520] = 95001014, [-421454208] = 95001015, [-101683424] = 95001017, [1095] = 95001019, [3721] = 95001021, [6220] = 95001025, [8457] = 95001027, [9253] = 95001028, [9436] = 95001029, [15826] = 95001031, [17223] = 95001033, [17893] = 95001034, [22190] = 95001036, [22640] = 95001037, [23303] = 95001039, [24136] = 95001040, [25464] = 95001042, [29119] = 95001046, [146633456] = 95001049, [190453744] = 95001050, [225253952] = 95001052, [276684864] = 95001053, [506494304] = 95001055, [965163840] = 95001058, [1055490688] = 95001060, [1078484480] = 95001061, [1081794688] = 95001062, [1329235968] = 95001064, [1405301888] = 95001065, [1449509120] = 95001066, [1652940800] = 95001068, [1696071296] = 95001069, [2095506176] = 95001072 },
+    [2] = { [-1769468672] = 95002003, [-1688233344] = 95002004, [-1634469120] = 95002006, [-1298833664] = 95002007, [-1156222080] = 95002008, [18420] = 95002035, [31921] = 95002047, [218188736] = 95002051, [559772672] = 95002056, [1248748160] = 95002063, [1405301888] = 95002065, [1449509120] = 95002066, [2095506176] = 95000329 },
+    [3] = { [-2072799872] = 95003000, [-1804493312] = 95003002, [-1769468672] = 95003003, [-1688233344] = 95003004, [-1673173760] = 95003005, [-1634469120] = 95003006, [-1298833664] = 95003007, [-1156222080] = 95003008, [-1048909184] = 95003009, [-1022273984] = 95003010, [-646299520] = 95003014, [-421454208] = 95003015, [-101683424] = 95003017, [1095] = 95003019, [3721] = 95003021, [6220] = 95003025, [8457] = 95003027, [9253] = 95003028, [9436] = 95003029, [15826] = 95003031, [17223] = 95003033, [17893] = 95003034, [18420] = 95003035, [22190] = 95003036, [22640] = 95003037, [23303] = 95003039, [24136] = 95003040, [25464] = 95003042, [29119] = 95003046, [31921] = 95003047, [146633456] = 95003049, [190453744] = 95003050, [218188736] = 95003051, [225253952] = 95003052, [276684864] = 95003053, [506494304] = 95003055, [559772672] = 95003056, [965163840] = 95003058, [1055490688] = 95003060, [1078484480] = 95003061, [1081794688] = 95003062, [1248748160] = 95003063, [1329235968] = 95003064, [1405301888] = 95003065, [1449509120] = 95003066, [1652940800] = 95003068, [1696071296] = 95003069, [2095506176] = 95000330 },
 }
 local function guide_convert(id)
-    if not cfg.enabled or GS_BRACER_BUSY == true then return nil end
+    if not cfg.enabled or partner.busy() then return nil end
     if st.active and st.cur and id == GUIDE_SIDE then
-        local m = st.cur; if m == DRAW or m == DODGE_IN then m = 213 end
+        -- During a link out of a Wilds move the guide already names the move the link leads into.
+        local m = st.link and st.link.way and st.link.next or st.cur; if m == DRAW or m == DODGE_IN then m = 213 end
         if INFO[m] then return GUIDE_BASE + m end
     end
-    local set = GUIDE_VAR[(cfg.surge and 1 or 0) + (cfg.rage and not GS_BRACER_BOOST and 2 or 0)]
+    local set = GUIDE_VAR[(cfg.surge and 1 or 0) + (cfg.rage and not partner.boosted() and 2 or 0)]
     return set and set[id]
 end
--- The boost mod asks for the Surge id first and then marks it as boosted. Otherwise the guide shows the normal moves while boosted.
+-- Great Sword Boost asks for the Surge id first and then marks it as boosted. Otherwise the guide shows the normal moves while boosted.
 GS_SURGE_GUIDE = guide_convert
 do
     local t = sdk.find_type_definition("app.GUIActionGuideParamGetter")
@@ -575,14 +743,13 @@ local function step(controller, hunter)
     local clock = os.clock(); local took = (clock - (st.clock or clock)) * 60; st.clock = clock
     if took > 0.1 and took < 6 then st.unit = st.unit + (took - st.unit) * 0.1 end
     st.now = st.now + 1; st.hunterObj = hunter; st.controllerObj = controller; st.idle = false
-    -- the Great Sword Boost mod owns the great sword while one of its moves runs. "open": a move asked for after it may already be starting.
-    local bracer = GS_BRACER_BUSY
-    if bracer then
+    local open = partner.open()
+    if open or GS_BRACER_BUSY == true or ascendance.busy() and not (cfg.rage and ascendance.rage_charge()) then
         st.boostAt = os.clock()
-        if st.active or st.starting and bracer == true then reset("boost bracer move") end
-        st.pendAt, st.want, st.upg, st.upgrade, st.swapPend, st.chargeLink, st.drawOver, st.drawAt, st.drawTried, st.pass, st.lastName = nil, nil, nil, false, nil, nil, nil, nil, nil, false, ""
+        if st.active or st.starting and not open then reset("boost move") end
+        st.pendAt, st.want, st.upg, st.upgrade, st.chargeLink, st.drawOver, st.drawAt, st.drawTried, st.pass, st.lastName = nil, nil, nil, false, nil, nil, nil, nil, false, ""
         if rg.phase then rage_end_turn(hunter); rg.phase = nil end
-        if bracer == "open" then note_chord(controller) end
+        if open then note_chord(controller) end
         return
     end
     if not cfg.enabled then
@@ -610,6 +777,7 @@ local function step(controller, hunter)
         local okr, errr = pcall(rage_step, controller, hunter, cfg.rage and short or nil, prevName)
         if not okr and tostring(errr) ~= st.lastErr then st.lastErr = tostring(errr); logf("ERROR rage: %s", st.lastErr) end
     end
+    RISE_CHARGE.step(hunter, short)
     if not short then
         if st.active or st.starting then reset("action " .. full) end
         st.drawOver, st.drawAt, st.drawTried = nil, nil, nil
@@ -628,17 +796,42 @@ local function step(controller, hunter)
     -- Rage Slash out of the Strong Charged Slash: the game only takes a fresh Y press inside its window (remembered
     -- from frame 54, usable 60-133). A Y that is already held then starts the charge too, as in Rise.
     if cfg.rage and short == "cStrongVerticalSlash" and spirit_charge_index then
-        if yOn and not st.rageHeld then
+        if yOn and not bOn and not st.rageHeld then
             local obj = hunter:get_GameObject()
             local mm = obj and obj:call("getComponent(System.Type)", motion_t); local ly = mm and mm:call("getLayer", 0)
             local f = ly and ly:call("get_Frame") or 0
-            if ly and ly:call("get_MotionBankID") == 20 and f >= (cfg.rage_rise_timing and not GS_BRACER_BOOST and RAGE.riseEntryFrame or 60) and f <= 133 then
+            if ly and ly:call("get_MotionBankID") == 20 and f >= (cfg.rage_rise_timing and not partner.boosted() and RAGE.riseEntryFrame or 60) and f <= 133 then
                 st.rageHeld = true
                 logf("Y held at f%.0f of the Strong Charged Slash: starting the Rage charge", f)
                 request_action(hunter, spirit_charge_index, "rage charge (Y held)")
             end
         end
     elseif st.rageHeld then st.rageHeld = nil end
+
+    -- Rising Slash II out of the Strong Charged Slash (Rise: Y + B from frame 70 to 158 of 105, link 394). The carrier is
+    -- asked for here. WAYS[20][237] plays the link.
+    if cfg.surge and st.bankReady and carrier_index and short == "cStrongVerticalSlash" and not st.active and not st.starting
+        and yOn and bOn and (yT or bT) then
+        local mm = hunter:get_GameObject():call("getComponent(System.Type)", motion_t); local ly = mm and mm:call("getLayer", 0)
+        local f = ly and ly:call("get_Frame") or 0
+        if f >= SCS_TO_RISING.from and f <= SCS_TO_RISING.to and request_action(hunter, carrier_index, "carrier (Y+B after the Strong Charged Slash)") then
+            st.starting, st.startAt, st.startFrame, st.startId, st.variant = "R", st.now, 0, nil, nil
+            logf("Y+B at f%.0f of the Strong Charged Slash -> Rising Slash II", f)
+        end
+    end
+
+    -- Vortex Slash II out of the Strong Wide Slash (Rise: B from frame 152 to 174 of 107, link 393). WAYS[20][216] plays the link.
+    -- Rise has no other B follow-up there, so the game never sees B: its own Wide Slash does not go through a request.
+    if cfg.surge and st.bankReady and carrier_index and short == "cStrongSideSlash" and not st.active and not st.starting and bOn then
+        local mm = hunter:get_GameObject():call("getComponent(System.Type)", motion_t); local ly = mm and mm:call("getLayer", 0)
+        local f = ly and ly:call("get_Frame") or 0
+        kB:clear()
+        if bT and not yOn and ly and ly:call("get_MotionBankID") == 20 and ly:call("get_MotionID") == WIDE_TO_VORTEX.anim
+            and f >= WIDE_TO_VORTEX.from and f <= WIDE_TO_VORTEX.to and request_action(hunter, carrier_index, "carrier (B after the Strong Wide Slash)") then
+            st.starting, st.startAt, st.startFrame, st.startId, st.variant = "V", st.now, 0, nil, nil
+            logf("B at f%.0f of the Strong Wide Slash -> Vortex Slash II", f)
+        elseif bT then logf("B at f%.0f of the Strong Wide Slash, outside Rise's window", f) end
+    end
 
     -- The wind-up is only carried on by the charge it led into. Kept longer, the next Rising Slash would start just before its hit.
     if st.offLast and short ~= "cParryCharge" and short ~= "cIdleToParryCharge" and st.now - st.offLast.at > 15 then st.offLast = nil end
@@ -670,27 +863,13 @@ local function step(controller, hunter)
     end
 
     if st.swapLock then return end      -- just swapped: watch_swap keeps Y and B until both are let go
-    local lt = cfg.swap_combo and (yT or bT or st.pendAt) and lt_held()      -- the pad is only asked while a press is being read
 
     if cfg.surge and not st.bankReady then pcall(function()
         st.bankReady = ensure_bank(hunter:get_GameObject():call("getComponent(System.Type)", motion_t))
     end) end
     if not cfg.surge or not st.bankReady then      -- no animations, no Surge: the buttons stay with the game
         st.drawOver, st.drawAt, st.drawTried = nil, nil, nil
-        -- Wilds moveset: only watch for LT + Y + B from a neutral stance. A lone Y or B with LT held is
-        -- held back for CHORD frames, then handed to the game unchanged.
         if st.active or st.starting then reset("moveset off") end
-        local p = st.swapPend
-        if not p and lt and NEUTRAL[short] and (yT or bT) then p = { at = st.now, y = false, b = false }; st.swapPend = p end
-        if p then
-            p.y, p.b = p.y or yOn, p.b or bOn
-            if p.y and p.b then kY:clear(); kB:clear(); swap_moveset()
-            elseif st.now - p.at >= CHORD then
-                st.swapPend = nil
-                local k = p.y and kY or kB
-                if k:get_On() then k:set_OnTrigger(true) end
-            else kY:clear(); kB:clear() end
-        end
         return
     end
 
@@ -746,20 +925,17 @@ local function step(controller, hunter)
             yT, bT = false, false
         end
     end
-    -- collect a press; mid-combo (or with LT held) wait CHORD frames so Y+B is not read as Y then B
+    -- collect a press; mid-combo wait CHORD frames so Y+B is not read as Y then B
     if yT or bT then
         if not st.pendAt then st.pendAt, st.pendY, st.pendB = st.now, false, false; st.pressN = st.now end
     end
     if st.pendAt then
         st.pendY, st.pendB = st.pendY or yOn, st.pendB or bOn
-        local fast = not lt and not st.active and not st.starting
+        local fast = not st.active and not st.starting
         if (st.pendY and st.pendB) or st.now - st.pendAt >= CHORD or fast then
             st.want = (st.pendY and st.pendB) and "R" or (st.pendY and "F" or "V")
             if fast and st.want ~= "R" then st.upg = { untilN = st.pendAt + CHORD, first = st.want } end
             st.wantAt, st.pendAt = st.now, nil
-            if st.want == "R" and lt and not st.active and not st.starting then
-                kY:clear(); kB:clear(); swap_moveset(); return
-            end
         end
     end
     kY:clear(); kB:clear()     -- the game never sees Y/B while the script owns the combo
@@ -837,6 +1013,7 @@ local function step(controller, hunter)
 
     -- active
     if full ~= CARRIER then
+        MOVE_TURN.step(controller, hunter, nil)
         if st.now - (st.beganAt or -9) > 1 then
             local want = NEUTRAL[short] and st.wantAt == st.now and st.want or nil       -- pressed just as the move ended: it starts the next one
             reset("left carrier for " .. short); st.want = want
@@ -848,6 +1025,7 @@ local function step(controller, hunter)
     if id == st.seenId and frame > st.seenFrame then st.adv = math.min(frame - st.seenFrame, 3) end
     st.seenId, st.seenFrame = id, frame
     local adv = st.adv or 1
+    MOVE_TURN.step(controller, hunter, id, frame)
     if st.link then
         if id ~= st.link.id then st.link = nil
         elseif frame >= st.link.len - 2 then
@@ -913,6 +1091,7 @@ local function step(controller, hunter)
             if request_action(hunter, charge_index, "strong charge") then
                 kY:set_On(yOn); reset("handed over to strong charge")
                 st.chargeLink = { id = cl[1], len = cl[2], at = st.now, started = false, blend = win.blend }
+                st.riseCharge = { kind = "cStrongCharge", at = st.now }
             end
         end
     elseif frame >= info.restart then
@@ -936,7 +1115,7 @@ end
 local hookErr, skipRet, skipFail, skipRetFail = false, false, false, false
 local function on_request(args)
     local skip = false
-    if st.own or not cfg.enabled or GS_BRACER_BUSY == true or GS_BRACER_OWN then return end
+    if st.own or partner.asking() or not cfg.enabled or partner.busy() then return end
     local ok, err = pcall(function()
         local h = sdk.to_managed_object(args[2])
         if not h or not h:get_IsMaster() or h:get_WeaponType() ~= 0 then return end
@@ -944,20 +1123,16 @@ local function on_request(args)
         local id = args[4]
         if sdk.get_native_field(id, action_id_t, "_Category") ~= 2 then return end
         local idx = sdk.get_native_field(id, action_id_t, "_Index")
-        -- LT + Y + B swap, second route: the game itself has recognised Y+B (it asks for the Rising Slash or the offset
-        -- charge) while LT is held in a neutral stance. Its own Y+B tolerance is wider than the script's 2-frame window.
-        if cfg.swap_combo and not st.swapLock and (idx == up_index or idx == parry_index or idx == parry_index2) and not st.active and not st.starting
-            and NEUTRAL[st.lastName or ""] and lt_held() then
-            logf("game asked for Y+B action %d with LT held in %s: moveset swap", idx, tostring(st.lastName))
-            st.pendAt, st.want, st.swapPend = nil, nil, nil
-            swap_moveset(); skip, skipFail = true, true; return
-        end
         -- In Rise only a dodge follows the Rage Slash, so the game's follow-ups and the Surge openers are dropped.
         if cfg.rage and rg.phase and (st.lastName == "cSpiritVerticalSlash" or st.lastName == "cSpiritVerticalSlash2")
             and (REDIRECT[idx] or idx == carrier_index or idx == up_index or idx == parry_index or idx == parry_index2) then
             skip, skipFail = true, true; return
         end
-        if cfg.rage and cfg.rage_rise_timing and not GS_BRACER_BOOST and idx == spirit_charge_index and st.scsFrame and st.scsFrame < RAGE.riseEntryFrame then
+        -- Rise has no Y + B follow-up from the Strong Charged Slash but Rising Slash II (frames 70 to 158, asked for in the step).
+        if cfg.surge and st.bankReady and st.lastName == "cStrongVerticalSlash" and not st.starting and (idx == up_index or idx == parry_index or idx == parry_index2) then
+            skip, skipFail = true, true; return
+        end
+        if cfg.rage and cfg.rage_rise_timing and not partner.boosted() and idx == spirit_charge_index and st.scsFrame and st.scsFrame < RAGE.riseEntryFrame then
             skip, skipFail = true, true; return      -- Rise: the Rage charge cannot start before frame 71 of the Strong Charged Slash
         end
         if cfg.rage and cfg.rage_shortcut and REDIRECT[idx] == "F" and not st.active and not st.starting and spirit_charge_index and NEUTRAL[st.lastName or ""] then
@@ -974,7 +1149,7 @@ local function on_request(args)
         end
         if st.active or not cfg.surge or not st.bankReady or not carrier_index then return end
         local t = REDIRECT[idx]; if not t then return end
-        local fromBoost = GS_BRACER_BUSY == "open"
+        local fromBoost = partner.open()
         if fromBoost and t ~= "R" and st.chordAt and os.clock() - st.chordAt < CHORD_MEMORY then t, st.chordAt = "R", nil; st.rHold = st.now + hold_steps() end
         if OFFSET_SLASH[st.lastName or ""] and (st.risingAsked or st.starting == "R" or st.chargeLink) then skip, skipFail = true, true; return end   -- Y or B of that Y+B, remembered by the game
         if st.starting and st.now - st.startAt < 3 then return end
@@ -1048,12 +1223,12 @@ pcall(function()
             local mm = st.hunterObj:get_GameObject():call("getComponent(System.Type)", motion_t)
             local l0 = mm:call("getLayer", 0); local bank0 = l0:call("get_MotionBankID")
             st.way = WAYS[bank0] and WAYS[bank0][l0:call("get_MotionID")]
-            st.fromBoost = bank0 == BOOST_BANK or bank0 == 20 and GAME_SLASH[l0:call("get_MotionID")] and l0:call("get_Frame") > 10 or st.boostAt ~= nil and os.clock() - st.boostAt < BOOST_FADE
+            st.fromBoost = bank0 == BOOST_BANK or bank0 == BRACER_BANK or bank0 == 20 and GAME_SLASH[l0:call("get_MotionID")] and l0:call("get_Frame") > 10 or st.boostAt ~= nil and os.clock() - st.boostAt < BOOST_FADE
         end) end
     end, function(r)
         local this = st.enterThis; st.enterThis = nil
         local d = st.drawOver
-        if this and st.starting and GS_BRACER_BUSY ~= true and st.hunterObj then pcall(function()
+        if this and st.starting and not partner.busy() and st.hunterObj then pcall(function()
             local a = sdk.to_managed_object(this)
             if a:get_type_definition():get_full_name() ~= CARRIER then return end
             local ch = a:call("get_Chara"); if not ch or ch:get_address() ~= st.hunterObj:get_address() then return end
@@ -1073,7 +1248,7 @@ pcall(function()
     if not m then logf("draw: no doEnter on the moving draw (the game's draw shows for one frame)"); return end
     sdk.hook(m, function(args) st.drawThis = args[2] end, function(r)
         local this = st.drawThis; st.drawThis = nil
-        if this and cfg.enabled and cfg.surge and not GS_BRACER_BUSY and not st.active and not st.starting and not st.swapLock and st.hunterObj then
+        if this and cfg.enabled and cfg.surge and not partner.busy() and not partner.open() and not st.active and not st.starting and not st.swapLock and st.hunterObj then
             local ok, err = pcall(function()
                 local a = sdk.to_managed_object(this)
                 if a:get_type_definition():get_full_name() ~= "app.Wp00Action.cWpMoveOn" then return end
@@ -1091,11 +1266,10 @@ pcall(function()
     end)
 end)
 
--- LT + Y + B swaps the movesets, sheathed too. Measured in seconds, so it is equally easy at every frame rate.
--- During a move Y + B stays an attack.
+-- LT + Y + B swaps the movesets with the sword sheathed. Measured in seconds, so it is equally easy at every frame rate.
+-- Drawing and sheathing count as sheathed: Y is what draws the sword.
 local SWAP_TIME = 0.12
 local SWAP_FROM = { cWpOn = true, cWpMoveOn = true, cWpOff = true, cWpMoveOff = true }
-for name in pairs(NEUTRAL) do SWAP_FROM[name] = true end
 local function watch_swap(controller, hunter)
     local input = controller:get_MergedVirtualInput(); local kY, kB = input:getKey(KEY_Y), input:getKey(KEY_B)
     local yOn, bOn = kY:get_On(), kB:get_On()
@@ -1108,12 +1282,51 @@ local function watch_swap(controller, hunter)
     if not st.swapFirst or os.clock() - st.swapFirst > SWAP_TIME then
         local action = hunter:get_BaseActionController():get_CurrentAction()
         local name = action and action:get_type_definition():get_full_name():match("%.(c%w+)$")
-        local moving = name and (name:find("^cRun") or name:find("^cWalk") or name:find("^cDash") or name:find("^cStep"))
-        st.swapFirst, st.swapIn = (moving or SWAP_FROM[name or ""]) and os.clock() or nil, name
+        -- Sheathed only: with the sword out LT is Focus Mode, and Y + B there is a Rising Slash.
+        st.swapFirst, st.swapIn = (not hunter:get_IsWeaponOn() or SWAP_FROM[name or ""]) and os.clock() or nil, name
     end
     if not (yOn and bOn) then return end
     if st.swapFirst then kY:clear(); kB:clear(); input:getKey(KEY_DRAW):clear(); st.swapFirst = nil; swap_moveset()      -- sheathed, Y also draws the sword
     else logf("LT + Y + B without a swap, during %s", tostring(st.swapIn)) end
+end
+
+-- Rise's Rage: the release's hits get the boost, and hits taken during the charge do half damage (Rise's _DamageReduceRate,
+-- no armour). Both go onto the hit's attack value before the game works it out, and back after, as the hit data is shared.
+do
+    local changed, broken = {}
+    -- the value goes back once the damage is worked out in evHit_Damage, or at the next hit if that call never came
+    local function restore(kind)
+        local c = changed[kind]
+        if c then c.atk:set_field("_Attack", c.value); changed[kind] = nil end
+    end
+    local function scale(kind, args, rate)
+        restore(kind)
+        if broken then return end
+        local ok, err = pcall(function()
+            if not sdk.to_managed_object(args[2]):get_IsMaster() then return end
+            local atk = sdk.to_managed_object(args[3]):get_field("<AttackData>k__BackingField")
+            changed[kind] = { atk = atk, value = atk:get_field("_Attack") }
+            atk:set_field("_Attack", changed[kind].value * rate)
+        end)
+        -- one error is enough to know the hit layout is not what is expected, and a log line per hit would cost each hit
+        if not ok then logf("ERROR rage hit, Rage boost and damage cut off: %s", tostring(err)); changed[kind] = nil; broken = true end
+    end
+    local character = sdk.find_type_definition("app.HunterCharacter")
+    local attack, attackDone = character:get_method("evHit_AttackPreProcess"), character:get_method("evHit_AttackPostProcess")
+    local damage, damageDone = character:get_method("evHit_DamagePreProcess"), character:get_method("evHit_Damage")
+    -- a game update that renames these must only cost the Rage boost and damage cut, not the whole script
+    if not (attack and attackDone and damage and damageDone) then logf("ERROR rage hit methods not found, Rage boost and damage cut off")
+    else
+        -- the monster works out the damage between the hunter's attack pre and post process
+        sdk.hook(attack, function(args)
+            if rg.boost and rg.phase == "slash" then scale("attack", args, rg.boost) end
+        end)
+        sdk.hook(attackDone, function() restore("attack") end)
+        sdk.hook(damage, function(args)
+            if rg.phase == "entry" or rg.phase == "loop" then rg.hitAt = st.now; scale("damage", args, 1 - RAGE.boost.cut) end
+        end)
+        sdk.hook(damageDone, nil, function(r) restore("damage"); return r end)
+    end
 end
 
 local merging
@@ -1121,15 +1334,16 @@ sdk.hook(INPUT, function(args)
     merging = sdk.to_managed_object(args[2])
 end, function(retval)
     local controller = merging; merging = nil
-    GS_SURGE_MOVES = cfg.enabled and cfg.surge and st.bankReady or false         -- tells the boost mod that Y, B and Y + B belong to the Surge slashes
-    GS_SURGE_RAGE = cfg.enabled and cfg.rage           -- tells the boost mod that the charge after a Strong Charged Slash is animated here
+    ascendance.watch()
+    GS_SURGE_MOVES = cfg.enabled and cfg.surge and st.bankReady or false         -- tells Great Sword Boost that Y, B and Y + B belong to the Surge slashes
+    GS_SURGE_RAGE = cfg.enabled and cfg.rage           -- tells Great Sword Boost that the charge after a Strong Charged Slash is animated here
     local hunter
     local ok, err = pcall(function()
         local h = controller and controller:get_Character()
         if not h or not h:get_IsMaster() or not h:get_IsUserControl() then return end
         hunter = h; watch_swap(controller, h)
     end)
-    if GS_BRACER_STEP then GS_BRACER_STEP() end        -- the boost mod reads the buttons before this one hides them
+    if GS_BRACER_STEP then GS_BRACER_STEP() end        -- Great Sword Boost reads the buttons before this one hides them
     if ok and hunter then ok, err = pcall(step, controller, hunter) end
     if not ok and tostring(err) ~= st.lastErr then st.lastErr = tostring(err); logf("ERROR %s", st.lastErr); st.active, st.starting = false, nil end
     if #logLines > 0 and st.idle and os.clock() - logSaved > 3 then save_log() end
@@ -1235,7 +1449,7 @@ re.on_draw_ui(function()
     box("Enabled", cfg, "enabled")
     if st.lastErr ~= "" then imgui.text("Last error: " .. st.lastErr) end
     imgui.text("Active moveset: " .. (cfg.enabled and cfg.scroll == 1 and "Rise" or "Wilds (unchanged game)"))
-    box("LT + Y + B swaps between the Rise and the Wilds moveset", cfg, "swap_combo")
+    box("LT + Y + B (sword sheathed) swaps between the Rise and the Wilds moveset", cfg, "swap_combo")
     box("Surge Slash Combo", cfg.scrolls[1], "surge")
     box("Rage Slash", cfg.scrolls[1], "rage")
     box("Hold Y + B on a Rising Slash for the Wilds offset charge", cfg, "offset_hold")
