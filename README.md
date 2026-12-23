@@ -44,9 +44,10 @@ Online sharing is off by default. With it on in both games, both players see eac
 
 ## Not yet ported
 
-- Rise's stage III shout and two Rise effects on Vortex and Rising Slash.
-- Rise's own Rage Slash effects at each charge level and on the release.
+- Rise's stage III shout.
 - Focus Mode is not supported.
+
+Rise's hunter effects are left out on purpose. The moves keep Wilds' own effects.
 
 ## Compatibility
 
