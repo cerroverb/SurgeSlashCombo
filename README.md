@@ -2,7 +2,7 @@
 
 A REFramework mod for Monster Hunter Wilds that brings the great sword's Surge Slash Combo and Rage Slash from Monster Hunter Rise to Wilds.
 
-**Version 0.2.6, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
+**Version 0.2.8, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
 
 ## Moves
 
@@ -12,7 +12,7 @@ A REFramework mod for Monster Hunter Wilds that brings the great sword's Surge S
 - Follow-ups advance through stages I to III whichever of the three attacks starts the next stage.
 - After a stage III move, the Strong Charge charges faster, as in Rise.
 - Strong Wide Slash, then B = Vortex Slash II. Strong Charged Slash, then Y + B = Rising Slash II.
-- Rage Slash replaces True Charged Slash. At full charge it plays the game's own full-charge sound and flash, at the same moment as the True Charged Slash.
+- Rage Slash replaces True Charged Slash. Its charge levels come at Rise's times. At full charge it plays the game's own full-charge sound and flash.
 - Vortex Slash III and the Rage charge have hyper armor, as in Rise. The Rage Slash itself has none, as in Rise.
 - The action guide shows Rise's own move names in the game's text language.
 - LT + Y + B with the sword sheathed swaps between the Rise moveset and the unchanged Wilds moveset.
@@ -22,9 +22,9 @@ A REFramework mod for Monster Hunter Wilds that brings the great sword's Surge S
 The release has one zip with two options. Enable only one of them.
 
 - **WITHOUT Ascendance Backport**: for Surge alone.
-- **WITH Ascendance Backport**: for use with the [Ascendance Backport mod by LumineBot](https://github.com/LumineBot/Ascendance). Install the Ascendance Backport first and this option second, and let it replace the Ascendance Backport's great sword action guide and hit data files. It holds the Ascendance Backport's own files with the Surge entries added.
+- **WITH Ascendance Backport**: for use with the [Ascendance Backport mod by LumineBot](https://github.com/LumineBot/Ascendance). Install the Ascendance Backport first and this option second, and let it replace the Ascendance Backport's great sword action guide files. It holds the Ascendance Backport's own files with the Surge entries added.
 
-Each option contains the script, the animation bank, the great sword action guide files and the great sword hit data file. The Surge hits do no damage without the hit data file. An Ascendance Backport update replaces that file, so reinstall the WITH option after updating it.
+Each option contains the script, the animation bank and the great sword action guide files. The hits use the game's own hit data with Rise's motion values, so any great sword hit file works.
 
 ## Install
 
@@ -51,11 +51,11 @@ Online sharing is off by default. With it on in both games, both players see eac
 ## Compatibility
 
 - Built for Wilds build 26623353 with REFramework HDR 01473.
-- Do not combine it with another mod that replaces the great sword action guide or hit data files, other than through the WITH Ascendance Backport option.
+- Do not combine it with another mod that replaces the great sword action guide files, other than through the WITH Ascendance Backport option.
 
 ## What is in this repo
 
-`reframework/autorun/gs_surge_combo.lua` is the complete runtime script of the mod. The animation bank, action guide and hit data files are in the release zips only, because they contain files that belong to Capcom.
+`reframework/autorun/gs_surge_combo.lua` is the complete runtime script of the mod. The animation bank and action guide files are in the release zips only, because they contain files that belong to Capcom.
 
 ## Credits
 
