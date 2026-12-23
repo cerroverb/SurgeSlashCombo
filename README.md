@@ -45,7 +45,7 @@ Online sharing is off by default. With it on in both games, both players see eac
 ## Not yet ported
 
 - Rise's stage III shout.
-- Focus Mode is not supported.
+- Focus Mode is not supported. May or may not work. I don't use Focus Mode and have no interest in supporting it beyond fixing obvious bugs people report to me. Consider using my No Focus Mode mod btw https://www.nexusmods.com/monsterhunterwilds/mods/5346
 
 Rise's hunter effects are left out on purpose. The moves keep Wilds' own effects.
 
