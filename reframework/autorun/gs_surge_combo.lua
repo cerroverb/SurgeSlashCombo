@@ -1,4 +1,4 @@
--- Surge Slash Combo and Rage Slash for the great sword, v156.
+-- Surge Slash Combo and Rage Slash for the great sword, v158.
 -- Bank loading after Long Sword Boost, starting an action after Charge Blade Boost, key reading after NoFocusMode.
 
 -- Checked first so a type renamed by a game update leaves nothing half active.
@@ -560,15 +560,10 @@ end
 local RAGE = {
     entry = { 335, 122 }, entryWide = { 336, 97 }, entryTackle = { 342, 54 }, loop = { 340, 60 }, slash = 329, back = { 337, 41, 22 },
     turnFrames = 34, maxDegPerFrame = 5.73, riseEntryFrame = 71,
-    charge = { 341, 69 }, justAt = 108 / 60, blend = 10,
+    charge = { 341, 69 }, blend = 10,
 }
 -- Rise's charge timer stays at 0 until these entry frames (AddTameTime 50, 50 and 30, seen counting from 49 and 29).
 RAGE.timerFrom = { [335] = 49, [336] = 49, [342] = 29 }
--- Rise leaves loop 155 for 158 when its charge timer reaches justAt (GreatSwordTameLvJustMotion), 20 frames before level 3.
-function RAGE.just_reached()
-    local c = st.riseCharge
-    return not c or (c.rise or 0) >= RAGE.justAt
-end
 local TURN = "turnDirection_MotionSequence(via.vec3, System.Single)"
 -- The tackle-to-charge link is left early where the sword rolls in the hand: next clip, length, frames before end, blend.
 RAGE.after = { [342] = { 341, 69, 8, 12 } }
@@ -798,7 +793,7 @@ local function rage_step(controller, hunter, short, prevName, fromHook)
         elseif not ours then
             local just = not rg.justPlayed and RAGE.game_just(hunter)
             if just then
-                rg.justPlayed, rg.justAt = true, st.now
+                rg.justPlayed, rg.justAt = st.now, st.now
                 RAGE.start_just(m, just)
             end
             play(layer, rg.id, fromHook and rg.hookFrame or rg.frame + 1, 0)   -- the game changed its own charge animation (level up): put ours back
@@ -809,7 +804,8 @@ local function rage_step(controller, hunter, short, prevName, fromHook)
                 play(layer, rg.id, 0, nx[4])
                 frame = 0
             end
-        elseif rg.id == RAGE.charge[1] and RAGE.just_reached() then
+        -- Rise leaves loop 155 for 158 at GreatSwordTameLvJustMotion, 20 frames before level 3. Blending in the frame the game's own clip is replaced would cut the blend.
+        elseif rg.id == RAGE.charge[1] and rg.justPlayed and st.now > rg.justPlayed then
             rg.phase, rg.id, rg.len = "loop", RAGE.loop[1], RAGE.loop[2]
             play(layer, rg.id, 0, RAGE.blend)
             frame = 0
@@ -896,17 +892,72 @@ local GUIDE_VAR = {
     [5] = { [-2072799872] = 95005000, [-1804493312] = 95005001, [-1769468672] = 95005002, [-1673173760] = 95005003, [-1048909184] = 95005004, [-1022273984] = 95005005, [-646299520] = 95005006, [-421454208] = 95005007, [-101683424] = 95005008, [1095] = 95005009, [3721] = 95005010, [9253] = 95005011, [15826] = 95005012, [17223] = 95005013, [17893] = 95005014, [22190] = 95005015, [22640] = 95005016, [23303] = 95005017, [24136] = 95005018, [25464] = 95005019, [29119] = 95005020, [146633456] = 95005021, [190453744] = 95005022, [225253952] = 95005023, [276684864] = 95005024, [506494304] = 95005025, [965163840] = 95005026, [1055490688] = 95005027, [1078484480] = 95005028, [1081794688] = 95005029, [1329235968] = 95005030, [1405301888] = 95005031, [1449509120] = 95005032, [1652940800] = 95005033, [1696071296] = 95005034, [2095506176] = 95005035 },
     [7] = { [-2072799872] = 95007000, [-1804493312] = 95007001, [-1769468672] = 95007002, [-1688233344] = 95007003, [-1673173760] = 95007004, [-1634469120] = 95007005, [-1298833664] = 95007006, [-1156222080] = 95007007, [-1048909184] = 95007008, [-1022273984] = 95007009, [-646299520] = 95007010, [-421454208] = 95007011, [-101683424] = 95007012, [1095] = 95007013, [3721] = 95007014, [9253] = 95007015, [15826] = 95007016, [17223] = 95007017, [17893] = 95007018, [18420] = 95007019, [22190] = 95007020, [22640] = 95007021, [23303] = 95007022, [24136] = 95007023, [25464] = 95007024, [29119] = 95007025, [31921] = 95007026, [146633456] = 95007027, [190453744] = 95007028, [218188736] = 95007029, [225253952] = 95007030, [276684864] = 95007031, [506494304] = 95007032, [559772672] = 95007033, [965163840] = 95007034, [1055490688] = 95007035, [1078484480] = 95007036, [1081794688] = 95007037, [1248748160] = 95007038, [1329235968] = 95007039, [1405301888] = 95007040, [1449509120] = 95007041, [1652940800] = 95007042, [1696071296] = 95007043, [2095506176] = 95000330 },
 }
--- Another mod's guide file can replace ours: an id missing from the loaded table would empty the guide.
-local guideTable, guideHasSurge
+-- Rise's move names per language (via.Language), keyed by the first half of each name's text id, generated with the data files
+local GUIDE_TEXT = {
+    [5809403848746413132] = { [0] = "降流斬りⅠ", [1] = "Falling Slash I", [2] = "Attaque plongeante I", [3] = "Fendente in caduta I", [4] = "Fallhieb I", [5] = "Tajo en caída I", [6] = "Падающий удар 1", [7] = "Spadające cięcie I", [10] = "Corte Descendente I", [11] = "강류베기Ⅰ", [12] = "降流斬Ⅰ", [13] = "降流斩Ⅰ", [21] = "ضربة السقوط 1", [32] = "Tajo en caída I" },
+    [6393487595660771239] = { [0] = "降流斬りⅡ", [1] = "Falling Slash II", [2] = "Attaque plongeante II", [3] = "Fendente in caduta II", [4] = "Fallhieb II", [5] = "Tajo en caída II", [6] = "Падающий удар 2", [7] = "Spadające cięcie II", [10] = "Corte Descendente II", [11] = "강류베기Ⅱ", [12] = "降流斬Ⅱ", [13] = "降流斩Ⅱ", [21] = "ضربة السقوط 2", [32] = "Tajo en caída II" },
+    [6663856334307056289] = { [0] = "降流斬りⅢ", [1] = "Falling Slash III", [2] = "Attaque plongeante III", [3] = "Fendente in caduta III", [4] = "Fallhieb III", [5] = "Tajo en caída III", [6] = "Падающий удар 3", [7] = "Spadające cięcie III", [10] = "Corte Descendente III", [11] = "강류베기Ⅲ", [12] = "降流斬Ⅲ", [13] = "降流斩Ⅲ", [21] = "ضربة السقوط 3", [32] = "Tajo en caída III" },
+    [6017714150026367438] = { [0] = "渦流斬りⅠ", [1] = "Vortex Slash I", [2] = "Attaque vortex I", [3] = "Fendente vorticante I", [4] = "Strudelhieb I", [5] = "Tajo torbellino I", [6] = "Удар-вихрь 1", [7] = "Spiralne cięcie I", [10] = "Corte Vórtice I", [11] = "와류베기Ⅰ", [12] = "渦流斬Ⅰ", [13] = "涡流斩Ⅰ", [21] = "ضربة الدوامة 1", [32] = "Tajo torbellino I" },
+    [6073363242866183670] = { [0] = "渦流斬りⅡ", [1] = "Vortex Slash II", [2] = "Attaque vortex II", [3] = "Fendente vorticante II", [4] = "Strudelhieb II", [5] = "Tajo torbellino II", [6] = "Удар-вихрь 2", [7] = "Spiralne cięcie II", [10] = "Corte Vórtice II", [11] = "와류베기Ⅱ", [12] = "渦流斬Ⅱ", [13] = "涡流斩Ⅱ", [21] = "ضربة الدوامة 2", [32] = "Tajo torbellino II" },
+    [6479327803139101790] = { [0] = "渦流斬りⅢ", [1] = "Vortex Slash III", [2] = "Attaque vortex III", [3] = "Fendente vorticante III", [4] = "Strudelhieb III", [5] = "Tajo torbellino III", [6] = "Удар-вихрь 3", [7] = "Spiralne cięcie III", [10] = "Corte Vórtice III", [11] = "와류베기Ⅲ", [12] = "渦流斬Ⅲ", [13] = "涡流斩Ⅲ", [21] = "ضربة الدوامة 3", [32] = "Tajo torbellino III" },
+    [6325590909045629418] = { [0] = "昇流斬りⅠ", [1] = "Rising Slash I", [2] = "Attaque montante I", [3] = "Montante I", [4] = "Aufwärtshieb I", [5] = "Tajo ascendente I", [6] = "Восходящий удар 1", [7] = "Cięcie w górę I", [10] = "Corte Ascendente I", [11] = "승류베기Ⅰ", [12] = "昇流斬Ⅰ", [13] = "升流斩Ⅰ", [21] = "ضربة قاطعة من الأرض 1", [32] = "Tajo ascendente I" },
+    [5890243130388912372] = { [0] = "昇流斬りⅡ", [1] = "Rising Slash II", [2] = "Attaque montante II", [3] = "Montante II", [4] = "Aufwärtshieb II", [5] = "Tajo ascendente II", [6] = "Восходящий удар 2", [7] = "Cięcie w górę II", [10] = "Corte Ascendente II", [11] = "승류베기Ⅱ", [12] = "昇流斬Ⅱ", [13] = "升流斩Ⅱ", [21] = "ضربة قاطعة من الأرض 2", [32] = "Tajo ascendente II" },
+    [6043018206598620199] = { [0] = "昇流斬りⅢ", [1] = "Rising Slash III", [2] = "Attaque montante III", [3] = "Montante III", [4] = "Aufwärtshieb III", [5] = "Tajo ascendente III", [6] = "Восходящий удар 3", [7] = "Cięcie w górę III", [10] = "Corte Ascendente III", [11] = "승류베기Ⅲ", [12] = "昇流斬Ⅲ", [13] = "升流斩Ⅲ", [21] = "ضربة قاطعة من الأرض 3", [32] = "Tajo ascendente III" },
+    [6330940291145463629] = { [0] = "激昂斬", [1] = "Rage Slash", [2] = "Attaque enragée", [3] = "Fendente furioso", [4] = "Wuthieb", [5] = "Tajo furioso", [6] = "Гневный удар", [7] = "Wściekłe cięcie", [10] = "Corte de Ira", [11] = "격앙참", [12] = "激昂斬", [13] = "激昂斩", [21] = "ضربة قاطعة غاضبة", [32] = "Tajo furioso" },
+}
+local GUIDE_ROWS, GUIDE_NAMES = "app.user_data.ActionGuideData_Wp00", "app.user_data.ActionGuideData_Wp00Name"
+local guideOwn, guideIds = {}, {}
+local function guide_own_id(id) return id >= GUIDE_BASE and id < GUIDE_BASE + 8000 end
+-- A guide file fills its rows a frame after the first request, and only while something holds it.
+local function guide_file(kind, path)
+    if guideOwn[kind] then return guideOwn[kind] end
+    local file = sdk.create_userdata(kind, path)
+    if not guideOwn[path] then guideOwn[path] = file:add_ref() end
+    if file:get_field("_Values") then guideOwn[kind] = file end
+    return guideOwn[kind]
+end
+local function guide_add_names(liveNames, ownNames)
+    local live, own = liveNames:get_field("_Values"), ownNames:get_field("_Values")
+    local count, known, added = live:get_size(), {}, {}
+    for i = 0, count - 1 do known[live:get_element(i):get_field("_Action")] = true end
+    for i = 0, own:get_size() - 1 do
+        local id = own:get_element(i):get_field("_Action")
+        guideIds[id] = guide_own_id(id) or nil
+        if guideIds[id] and not known[id] then
+            local name = own:get_element(i):call("MemberwiseClone"):add_ref()
+            name:set_field("_Index", count + #added)
+            added[#added + 1] = name
+        end
+    end
+    if #added == 0 then return end
+    local grown = sdk.create_managed_array(sdk.find_type_definition("ace.user_data.ExcelUserData.cData"), count + #added):add_ref()
+    for i = 0, count - 1 do grown[i] = live:get_element(i) end
+    for i, name in ipairs(added) do grown[count + i - 1] = name end
+    liveNames:set_field("_Values", grown)
+end
+-- Surge's rows and names come from its own files and go into the tables the game holds, whichever mod supplied those.
 local function surge_rows_loaded()
     local setting = sdk.get_managed_singleton("app.VariousDataManager"):call("get_Setting"):call("get_ActionGuideSetting")
-    local data = setting:get_field("_ActionGuideData_Wp00")
-    if data:get_address() ~= guideTable then
-        local rows = data:get_field("ActionGuideIDToTransitionActionList")
-        if rows:call("get_Count") == 0 then return false end
-        guideTable, guideHasSurge = data:get_address(), rows:call("ContainsKey", GUIDE_BASE + 213)
+    local live = setting:get_field("_ActionGuideData_Wp00"):get_field("ActionGuideIDToTransitionActionList")
+    if live:call("get_Count") == 0 then return false end
+    local ownNames = guide_file(GUIDE_NAMES, "gs_surge/guide/actionguidedata_wp00name.user")
+    local ownRows = guide_file(GUIDE_ROWS, "gs_surge/guide/actionguidedata_wp00.user")
+    if not ownNames or not ownRows then return false end
+    local liveNames = setting:get_field("_ActionGuideName_Wp00")
+    local renamed = liveNames:get_address() ~= guideOwn.namesIn
+    if renamed then
+        guide_add_names(liveNames, ownNames)
+        -- The game's own init gives each row its next move's position in the name table it is handed.
+        ownRows:call("init(" .. GUIDE_NAMES .. ")", liveNames)
+        guideOwn.namesIn = liveNames:get_address()
     end
-    return guideHasSurge
+    if renamed or not live:call("ContainsKey", GUIDE_BASE + 213) then
+        local own = ownRows:get_field("ActionGuideIDToTransitionActionList")
+        for id in pairs(guideIds) do
+            if own:call("ContainsKey", id) then live:call("set_Item", id, own:call("get_Item", id)) end
+        end
+    end
+    return true
 end
 local function guide_convert(id)
     if not cfg.enabled or partner.busy() or not surge_rows_loaded() then return nil end
@@ -917,7 +968,8 @@ local function guide_convert(id)
         if INFO[m] then return GUIDE_BASE + m end
     end
     local set = GUIDE_VAR[(cfg.surge and 1 or 0) + (cfg.rage and not partner.boosted() and 2 or 0) + (cfg.surge and cfg.offset_hold and 4 or 0)]
-    return set and set[id]
+    local variant = set and set[id]
+    return guideIds[variant] and variant
 end
 -- Great Sword Boost asks for the Surge id first and then marks it as boosted. Otherwise the guide shows the normal moves while boosted.
 GS_SURGE_GUIDE = guide_convert
@@ -942,6 +994,27 @@ do
         end)
     else
         logf("guide: getConvertPLActionGuideID not found")
+    end
+end
+-- Wilds has no text for Rise's move names, so they are written into the guide's text fields after the game sets them.
+do
+    local t = sdk.find_type_definition("app.GUIBaseApp")
+    local m = t and t:get_method("setMessageApp(via.gui.Text, System.Guid, System.Func`2<System.String,System.String>)")
+    if m then
+        local gui, guiType = sdk.get_native_singleton("via.gui.GUISystem"), sdk.find_type_definition("via.gui.GUISystem")
+        local field, names
+        sdk.hook(m, function(args)
+            names = GUIDE_TEXT[sdk.to_valuetype(args[4], "System.Guid"):read_qword(0)]
+            field = names and sdk.to_managed_object(args[3])
+        end, function(ret)
+            if names then
+                field:call("set_Message(System.String)", names[sdk.call_native_func(gui, guiType, "get_MessageLanguage")] or names[1])
+                names = nil
+            end
+            return ret
+        end)
+    else
+        logf("guide: setMessageApp not found")
     end
 end
 local LEN = {

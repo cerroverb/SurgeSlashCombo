@@ -2,7 +2,7 @@
 
 A REFramework mod for Monster Hunter Wilds that brings the great sword's Surge Slash Combo and Rage Slash from Monster Hunter Rise to Wilds.
 
-**Version 0.2.8, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
+**Version 0.2.9, prototype.** The moves, routes, timings and motion values follow Rise's own files and in-game recordings.
 
 ## Moves
 
@@ -19,19 +19,16 @@ A REFramework mod for Monster Hunter Wilds that brings the great sword's Surge S
 
 ## Package
 
-The release has one zip with two options. Enable only one of them.
+The release is one zip. It works alone and together with the [Ascendance Backport mod by LumineBot](https://github.com/LumineBot/Ascendance), in any install order.
 
-- **WITHOUT Ascendance Backport**: for Surge alone.
-- **WITH Ascendance Backport**: for use with the [Ascendance Backport mod by LumineBot](https://github.com/LumineBot/Ascendance). Install the Ascendance Backport first and this option second, and let it replace the Ascendance Backport's great sword action guide files. It holds the Ascendance Backport's own files with the Surge entries added.
-
-Each option contains the script, the animation bank and the great sword action guide files. The hits use the game's own hit data with Rise's motion values, so any great sword hit file works.
+It contains the script, the animation bank and Surge's action guide entries. The guide entries sit in the mod's own folder and are added to the game's guide when it starts, so no game file is replaced. The hits use the game's own hit data with Rise's motion values, so any great sword hit file works.
 
 ## Install
 
 Needs [REFramework](https://github.com/praydog/REFramework).
 
 1. Close Wilds.
-2. Install the zip with Fluffy Mod Manager and enable one option, or extract the contents of one option folder (without its modinfo.ini) into the game folder.
+2. Install the zip with Fluffy Mod Manager, or extract its contents (without modinfo.ini) into the game folder.
 3. Start Wilds.
 
 Settings are saved to `reframework/data/gs_surge_combo.json`.
@@ -52,7 +49,7 @@ Rise's hunter effects are left out on purpose. The moves keep Wilds' own effects
 ## Compatibility
 
 - Built for Wilds build 26623353 with REFramework HDR 01473.
-- Do not combine it with another mod that replaces the great sword action guide files, other than through the WITH Ascendance Backport option.
+- Tested alone and together with the Ascendance Backport.
 
 ## What is in this repo
 
@@ -60,7 +57,7 @@ Rise's hunter effects are left out on purpose. The moves keep Wilds' own effects
 
 ## Credits
 
-praydog for REFramework. Long Sword Boost showed how to load a separate motion bank, Charge Blade Boost showed how to start an action from script, and NoFocusMode showed how to read the pad alongside the game. LumineBot and the Ascendance project for the Ascendance Backport, whose files the WITH option builds on.
+praydog for REFramework. Long Sword Boost showed how to load a separate motion bank, Charge Blade Boost showed how to start an action from script, and NoFocusMode showed how to read the pad alongside the game. LumineBot and the Ascendance project for the Ascendance Backport.
 
 ## License
 
