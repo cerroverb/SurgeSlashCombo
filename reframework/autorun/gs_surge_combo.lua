@@ -1,4 +1,4 @@
--- Surge Slash Combo and Rage Slash for the great sword, v158.
+-- Surge Slash Combo and Rage Slash for the great sword, v159.
 -- Bank loading after Long Sword Boost, starting an action after Charge Blade Boost, key reading after NoFocusMode.
 
 -- Checked first so a type renamed by a game update leaves nothing half active.
@@ -34,8 +34,10 @@ end
 -- Ascendance's own action requests are marked so the request hook leaves them to the game.
 local ascendance = { asking = false }
 do
+    -- Ascendance 1.0.0 moved these two modules.
+    local MOVED = { wp00 = "player.wp00", boost = "player.common.boost" }
     local function module(name)
-        local m = package.loaded["ascendance." .. name]
+        local m = package.loaded["ascendance." .. name] or package.loaded["ascendance." .. (MOVED[name] or name)]
         return type(m) == "table" and m or nil
     end
     local function on()
