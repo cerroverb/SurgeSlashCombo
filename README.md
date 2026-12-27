@@ -19,7 +19,7 @@ A REFramework mod for Monster Hunter Wilds that brings the great sword's Surge S
 
 ## Package
 
-The release is one zip. It works alone and together with the [Ascendance Backport mod by LumineBot](https://github.com/LumineBot/Ascendance), in any install order.
+The release is one zip. It works alone and together with the [Ascendance Backport mod by LumineBot](https://github.com/cerroverb/Ascendance-Backport), in any install order.
 
 It contains the script, the animation bank and Surge's action guide entries. The guide entries sit in the mod's own folder and are added to the game's guide when it starts, so no game file is replaced. The hits use the game's own hit data with Rise's motion values, so any great sword hit file works.
 
